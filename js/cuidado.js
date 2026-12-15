@@ -20,7 +20,12 @@ export function config(remoto) {
   const r = (remoto && remoto.rutina) || RUTINA, h = (remoto && remoto.horas) || {};
   return { rutina: { manana: r.manana || [], noche: r.noche || [] }, horas: { ...HORAS, ...h } };
 }
-export const pendientes = (rut, hechos, m) => rut[m].filter((p) => !hechos.includes(p[0]));
+/** La rutina de ese día: un paso con un 5.º elemento [días] (lunes = 0) solo sale esos días de la semana. */
+export function delDia(rut, dia) {
+  const d = (dia.getDay() + 6) % 7, toca = (p) => !p[4] || !p[4].length || p[4].includes(d);
+  return { manana: rut.manana.filter(toca), noche: rut.noche.filter(toca) };
+}
+export const pendientes =(rut, hechos, m) => rut[m].filter((p) => !hechos.includes(p[0]));
 export const momentoActual = (ahora) => (ahora.getHours() < 15 ? "manana" : "noche");
 
 export function alternar(E, id, dia) {

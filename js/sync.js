@@ -131,13 +131,14 @@ export function itemsPush(E, ahora = new Date(), cui = K.config(null)) {
       const c = enHora(dia, hora), res = c > ahora && T.resumen(E.tareas, dia);
       if (res) items.push({ id: `t-${S.iso(dia)}-${hora}`, cuando: c.toISOString(), titulo: res[0], cuerpo: res[1] });
     }
-    const hechos = (E.cuidado || {})[S.iso(dia)] || [];
+    const hechos = (E.cuidado || {})[S.iso(dia)] || [], rut = K.delDia(cui.rutina, dia);
     for (const m of ["manana", "noche"]) {
-      const c = enHora(dia, cui.horas[m]), pend = K.pendientes(cui.rutina, hechos, m);
-      if (c > ahora && pend.length) items.push({ id: `c-${S.iso(dia)}-${m}`, cuando: c.toISOString(), titulo: `Rutina de ${K.TITULOS[m].toLowerCase()}`, cuerpo: K.textoAviso(cui.rutina, hechos, m) });
+      const c = enHora(dia, cui.horas[m]), pend = K.pendientes(rut, hechos, m);
+      if (c > ahora && pend.length) items.push({ id: `c-${S.iso(dia)}-${m}`, cuando: c.toISOString(), titulo: `Rutina de ${K.TITULOS[m].toLowerCase()}`, cuerpo: K.textoAviso(rut, hechos, m) });
     }
   }
-  return items.sort((a, b) => (a.cuando < b.cuando ? -1 : 1));
+  // silenciado: con la app cerrada solo llegan las oraciones
+  return items.filter((x) => !E.ajustes.silencio || x.id.startsWith("p-")).sort((a, b) => (a.cuando < b.cuando ? -1 : 1));
 }
 
 /** Sube los avisos de itemsPush para que el servidor los envíe aunque la app esté cerrada. */

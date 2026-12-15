@@ -476,3 +476,4 @@ button.ahora:active { transform: scale(.985); }
 .redondo-g.naranja { background: color-mix(in srgb, var(--naranja) 24%, var(--vidrio)); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--canto), var(--sombra-v); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.btn-nav.redondo.mudo { color: var(--naranja); }

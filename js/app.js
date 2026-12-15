@@ -93,7 +93,7 @@ function vistaHoy() {
   const evHoy = C.eventosDia(E.agenda, Y.entregas(), hoyD()).filter((e) => e.cuando > ahora - 3600000);
   const hechos = S.progresoDia(E, hoy, ahora), total = S.totalDia(E, hoy, ahora), racha = S.racha(E);
   const ent = Y.entregas().filter((e) => e.start > ahora.getTime() && e.start - ahora.getTime() < 3 * 86400000).sort((a, b) => a.start - b.start);
-  const t = E.timer, cui = Y.cuidado(), mCui = cuiMomento || K.momentoActual(ahora), pasosCui = cui.rutina[mCui];
+  const t = E.timer, cui = Y.cuidado(), mCui = cuiMomento || K.momentoActual(ahora), pasosCui = K.delDia(cui.rutina, ahora)[mCui];
   const hechosCui = pasosCui.filter((p) => (E.cuidado[hoy] || []).includes(p[0])).length;
   const nHab = habitos.filter(([id]) => chk.has(id)).length;
   // «Ahora»: el próximo rezo y, debajo, lo siguiente del calendario de hoy y la entrega más cercana
@@ -106,7 +106,8 @@ function vistaHoy() {
   // sin elegir: Cuidado cuando toca la rutina (7-10 h y desde las 21 h) si queda algo; si no, Hábitos
   const horaCui = ahora.getHours() >= 7 && ahora.getHours() < 10 || ahora.getHours() >= 21;
   const seg = (hoySeg || (horaCui && hechosCui < pasosCui.length ? "cuidado" : "habitos")) === "cuidado" && pasosCui.length ? "cuidado" : "habitos";
-  return nav("Hoy", "", btnNav("tab:ajustes", ico("ajustes"), " redondo")) +
+  const mudo = !!E.ajustes.silencio;
+  return nav("Hoy", "", `<button class="btn-nav redondo${mudo ? " mudo" : ""}" data-a="silencio" aria-pressed="${mudo}" aria-label="${mudo ? "Quitar silencio" : "Silenciar avisos"}">${ico(mudo ? "campanaNo" : "campana")}</button>` + btnNav("tab:ajustes", ico("ajustes"), " redondo")) +
     `<div class="cab"><div class="fecha">${esc(fecha)}</div><h1>Hoy</h1></div>
     <button class="ahora${sol.noche ? "" : " dia"}" data-a="tab" data-id="calendario">
       <div class="ah-cab"><span class="et">${ico(sol.noche ? "luna" : "hoy")}Ahora</span><span class="ah-hora">${prox ? hhmm(prox.cuando) : ""}</span></div>
@@ -145,7 +146,7 @@ function bloqueTareasHoy(ahora) {
 let cuiMomento = null;                                  // null = según la hora
 function bloqueCuidado(ahora) {
   const { rutina } = Y.cuidado(), m = cuiMomento || K.momentoActual(ahora), hoy = S.iso(ahora);
-  const hechos = (E.cuidado[hoy] || []), pasos = rutina[m];
+  const hechos = (E.cuidado[hoy] || []), pasos = K.delDia(rutina, ahora)[m];
   if (!pasos.length) return "";
   const otro = m === "manana" ? "noche" : "manana";
   return `<div class="grupo"><div class="fila cui-cab"><span class="tx">Rutina de ${K.TITULOS[m].toLowerCase()}</span><button class="btn-txt" data-a="cui-momento" data-id="${otro}">Ver ${K.TITULOS[otro].toLowerCase()}</button></div>${pasos.map(([id, txt, , color]) => `<button class="fila chkf cui${hechos.includes(id) ? " hecha" : ""}" data-a="cui" data-id="${id}" role="checkbox" aria-checked="${hechos.includes(id)}" style="--cui:${K.COLORES[color] || "var(--acento)"}">
@@ -474,12 +475,12 @@ function avisosDelDia(ms) {
   const t = T.aviso(E.tareas, ahora, E.avisos_ya);
   if (t) { marcar(t[0]); if (S.añadirAlerta(E, { titulo: t[1], texto: t[2], cuando: ms, k: "t|" + t[0], tipo: "tareas" })) n++; }
   else for (const h of T.HORAS_AVISO) { const k = `${dia}|${h}`; if (!E.avisos_ya.includes(k) && hhmm(ahora) === h) marcar(k); }  // nada pendiente: no avisa
-  const cui = Y.cuidado(), hechos = E.cuidado[dia] || [];
-  const c = K.aviso(ahora, cui.rutina, hechos, cui.horas, E.avisos_ya, dia);
+  const cui = Y.cuidado(), rut = K.delDia(cui.rutina, ahora), hechos = E.cuidado[dia] || [];
+  const c = K.aviso(ahora, rut, hechos, cui.horas, E.avisos_ya, dia);
   if (c) {
     const [m, num] = c, k = `${dia}|cuidado|${m}|${num}`;
     marcar(k);
-    if (S.añadirAlerta(E, { titulo: `Rutina de ${K.TITULOS[m].toLowerCase()}${num > 1 ? " · aún pendiente" : ""}`, texto: K.textoAviso(cui.rutina, hechos, m), cuando: ms, k, tipo: "cuidado", momento: m })) n++;
+    if (S.añadirAlerta(E, { titulo: `Rutina de ${K.TITULOS[m].toLowerCase()}${num > 1 ? " · aún pendiente" : ""}`, texto: K.textoAviso(rut, hechos, m), cuando: ms, k, tipo: "cuidado", momento: m })) n++;
   }
   return n;
 }
@@ -489,6 +490,7 @@ function revisarAvisos(ahora) {
   if (nuevos) {
     guardar(); ultimoGuardado = ahora; pintarAlertas();
     const a = E.alertas[E.alertas.length - 1];
+    if (E.ajustes.silencio) { if (tab === "hoy") render(false); return; }   // silenciado: queda en la lista de avisos, sin sonar
     navigator.vibrate?.([120, 80, 120]);
     aviso(`${a.titulo || "Recordatorio"}: ${a.texto}`);
     if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -580,6 +582,10 @@ function accion(a, id, el) {
     case "tasbih-reset": S.tasbih(E).ciclo = 0; break;
     case "timer-toggle": E.timer.corre ? S.pausarTimer(E) : S.iniciarTimer(E); break;
     case "timer-reset": S.reiniciarTimer(E); break;
+    case "silencio":
+      E.ajustes.silencio = !E.ajustes.silencio;
+      aviso(E.ajustes.silencio ? "Avisos silenciados · las oraciones siguen avisando" : "Avisos activados");
+      guardar(); render(false); Y.programarPush(E); return;
     case "alerta-ok": S.descartarAviso(E, Number(id)); break;
     case "alerta-mas": S.posponerAviso(E, Number(id), 10); aviso("Te lo recuerdo en 10 min"); break;
     case "alerta-1h": S.posponerAviso(E, Number(id), 60); aviso("Te lo recuerdo en 1 hora"); break;
