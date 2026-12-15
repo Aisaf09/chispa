@@ -7,6 +7,7 @@ import * as C from "./calendario.js";
 import * as T from "./tareas.js";
 import * as K from "./cuidado.js";
 import { ico, cuadro } from "./iconos.js";
+import * as Mu from "./musica.js";
 
 const E = S.cargar();
 let tab = "hoy";
@@ -520,6 +521,7 @@ function tick() {
   if (ar) ar.setAttribute("stroke-dashoffset", Number(ar.getAttribute("stroke-dasharray")) * (rest / total));
   const mini = $("#mini-timer");
   if (mini) mini.textContent = mmss(rest);
+  Mu.progreso();
 }
 
 // ---------- acciones ----------
@@ -720,3 +722,4 @@ setInterval(tick, 1000);
 if (E.ajustes.gps && Date.now() - E.ajustes.gps_ts > 3 * 3600 * 1000) usarGPS(true);   // refresca la ubicación del iPhone
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* sin HTTPS/localhost no hay modo sin conexión */ });
 sincronizarYa();
+Mu.iniciar();

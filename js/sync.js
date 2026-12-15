@@ -86,6 +86,16 @@ export async function sincronizar(E) {
   } catch (e) { estado.error = e.message || String(e); return false; }
 }
 
+// ---------- una sola fila, al momento (música del PC: ver musica.js) ----------
+export async function leerUna(clave) {
+  const f = await pedir(`/rest/v1/estado?select=valor&clave=eq.${encodeURIComponent(clave)}`);
+  return f && f[0] ? f[0].valor : null;
+}
+export async function subirUna(clave, valor) {
+  await pedir("/rest/v1/estado?on_conflict=clave", { metodo: "POST", cuerpo: [{ clave, valor, t: Date.now() }],
+    cab: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+}
+
 /** Entregas de Moodle que sube Chispa (solo título y fecha): [{titulo, start(ms)}]. */
 export const entregas = () => (leer(K_ENT, []) || []).map((e) => ({ titulo: e.titulo, start: Date.parse(e.inicio) })).filter((e) => e.start);
 /** Rutina de cuidado y horas que sube Chispa del PC (o las de por defecto). */
